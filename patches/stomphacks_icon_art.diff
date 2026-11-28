@@ -1,0 +1,39 @@
+--- a/tools/zd2_make_effect.py	2026-11-28 11:32:44.115287540 -0600
++++ b/tools/zd2_make_effect.py	2026-11-28 11:32:44.132823907 -0600
+@@ -2021,8 +2021,23 @@
+ 
+     frames = sorted(builddir.glob("icon_*.png"))
+     assert frames, "convert_zic produced no frames"
++    # Optional "icon_art": a folder (relative to the effect folder) holding
++    # hand-made 1-bit art per frame size, icon_<w>x<h>.png, black = ink.
++    # A frame with art uses it as-is; any other frame gets the drawn default.
++    art = m.get("icon_art")
++    art_used = []
+     for p in frames:
+         w, h = Image.open(p).size
++        if art:
++            src = builddir.parent / art / f"icon_{w}x{h}.png"
++            if src.is_file():
++                a = Image.open(src)
++                assert a.size == (w, h), \
++                    f"{src.name} is {a.size[0]}x{a.size[1]}, frame is {w}x{h}"
++                a.convert("L").point(lambda v: 255 if v >= 128 else 0) \
++                    .convert("1").save(p)
++                art_used.append(f"{w}x{h}")
++                continue
+         img = Image.new("L", (w, h), 255)
+         d = ImageDraw.Draw(img)
+         d.rectangle([0, 0, w - 1, h - 1], outline=0, width=2)
+@@ -2044,8 +2059,10 @@
+     # regression fails the build, not the install (the installer refuses
+     # a malformed icon independently).
+     zd2_from_scratch.verify_zic(zic.read_bytes())
+-    report.append(f"icon: {len(frames)} fresh frames (drawn here), "
+-                  f"'{m['display']}' + {m['badge']} badge, "
++    report.append(f"icon: {len(frames)} fresh frames ("
++                  + (f"icon_art used for {', '.join(art_used)}; "
++                     if art_used else "")
++                  + f"drawn here: '{m['display']}' + {m['badge']} badge), "
+                   f"structure invariants OK")
+     return zic
+ 
