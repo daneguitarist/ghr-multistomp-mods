@@ -1,0 +1,60 @@
+{
+  "name": "Rot",
+  "filename": "GHROT",
+  "id": "0700a041",
+  "author": "daneguitarist",
+  "version": "0.20",
+  "display": "ROT",
+  "badge": "GHR",
+  "description": "GerbilHamsterRecords ROT: every note starts fresh and goes stale the longer you hold it. It crushes, the sample rate sinks, it darkens and grows mold. The crush follows the note, so a fading chord gets grainier but never cuts out.",
+  "kernel": "rot.c",
+  "state_bytes": 120,
+  "scaffold": "cleanroom",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "dspload": 20,
+  "params": [
+    {
+      "name": "Rot",
+      "max": 100,
+      "default": 60,
+      "explanation": "How rotten a held note gets once it has gone stale. 0 is fresh forever."
+    },
+    {
+      "name": "Shelf",
+      "max": 100,
+      "default": 40,
+      "explanation": "Shelf life: how long a held note stays fresh, from a blink to about 15 seconds."
+    },
+    {
+      "name": "Mold",
+      "max": 100,
+      "default": 25,
+      "explanation": "Fuzz and an unsteady clock growing on the rot. It follows your playing, so silence stays silent."
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 40,
+      "explanation": "How dark it is, rotten or not. 0 is very dark; the highs are always a little soft."
+    },
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 100,
+      "explanation": "Fresh guitar to rotten. 100 is all rot."
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "curve": "stock_vol",
+      "explanation": "Output level. 80 is unity gain."
+    }
+  ],
+  "icon_frames": [
+    "icon/icon_72x97.png",
+    "icon/icon_102x128.png"
+  ]
+}
