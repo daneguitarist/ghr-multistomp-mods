@@ -1,0 +1,95 @@
+{
+  "name": "SkipStone",
+  "filename": "GHSKIP",
+  "id": "0700a043",
+  "author": "daneguitarist",
+  "version": "0.10",
+  "display": "SKIPPING STONE",
+  "badge": "GHR",
+  "description": "GerbilHamsterRecords SKIPPING STONE: a Kaos-pad style loop roll. Hold the switch: what you just hit repeats in a really fast stutter that slows down as it goes, like a stone skipping across water, and lets go when you do. SINK makes the repeats sag, darken and fade as the stone runs out of steam.",
+  "kernel": "skip.c",
+  "state_bytes": 80,
+  "scaffold": "cleanroom",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "dspload": 24,
+  "footswitch": {},
+  "params": [
+    {
+      "name": "Tempo",
+      "max": 300,
+      "default": 270,
+      "explanation": "The tempo the repeats count in, in BPM (40 and below all mean 40). 270 is the Kaos-pad move."
+    },
+    {
+      "name": "Fast",
+      "values": [
+        "1/64",
+        "1/32",
+        "1/16",
+        "1/8",
+        "1/4",
+        "1/2"
+      ],
+      "default": 1,
+      "explanation": "How fast it starts: the length of the first repeats."
+    },
+    {
+      "name": "Slow",
+      "values": [
+        "1/64",
+        "1/32",
+        "1/16",
+        "1/8",
+        "1/4",
+        "1/2"
+      ],
+      "default": 3,
+      "explanation": "Where it slows down to. Set it faster than FAST and it speeds up instead."
+    },
+    {
+      "name": "Drag",
+      "max": 100,
+      "default": 50,
+      "explanation": "How long it takes to get from FAST to SLOW: a blink (0) .. 8 seconds (100). 50 is about a second."
+    },
+    {
+      "name": "Path",
+      "values": [
+        "SLIDE",
+        "STEP"
+      ],
+      "default": 0,
+      "explanation": "SLIDE glides through every length in between (the Kaos drag). STEP jumps note value to note value."
+    },
+    {
+      "name": "Sink",
+      "max": 100,
+      "default": 0,
+      "explanation": "The stone running out of steam: the repeats sag in pitch, darken and fade as it slows. 0 is a clean roll."
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "curve": "stock_vol",
+      "explanation": "Output level. 80 is unity gain."
+    },
+    {
+      "name": "ON/OFF",
+      "values": [
+        "LATCH",
+        "UNLATCH"
+      ],
+      "default": 1,
+      "footswitch_toggle": true,
+      "trailing": true,
+      "explanation": "UNLATCH: it rolls only while you hold the switch (the Kaos pad touch). LATCH: tap on, tap off."
+    }
+  ],
+  "icon_frames": [
+    "icon/icon_72x97.png",
+    "icon/icon_102x128.png"
+  ]
+}
