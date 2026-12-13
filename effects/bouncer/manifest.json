@@ -1,0 +1,72 @@
+{
+  "name": "Bouncer",
+  "filename": "GHBOUNCE",
+  "id": "0700a044",
+  "author": "daneguitarist",
+  "version": "0.30",
+  "display": "BOUNCER",
+  "badge": "GHR",
+  "description": "GerbilHamsterRecords BOUNCER: the first thing in the chain. INPUT sets how hard you hit it (cut a hot synth, push a quiet guitar), GRIP is a heavy, smooth, bluesy compressor that evens everything out, then a little EQ and a soft ceiling so nothing gets past. HUSH keeps the noise between notes down. Leave it on. Want the band muffled, like hearing it from outside the club? That's THE DOOR: put it after BOUNCER and stomp it.",
+  "kernel": "bouncer.c",
+  "state_bytes": 112,
+  "scaffold": "cleanroom",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "dspload": 16,
+  "params": [
+    {
+      "name": "Input",
+      "max": 48,
+      "default": 24,
+      "explanation": "How hard you hit the bouncer, in dB. 24 is no change. Down to 0 is -24 dB (a hot synth), up to 48 is +24 dB (a quiet guitar). Hitting it harder also squeezes harder."
+    },
+    {
+      "name": "Grip",
+      "max": 100,
+      "default": 55,
+      "explanation": "How hard the bouncer holds on: 0 barely, 100 slammed flat with a long, long sustain. Around 50 is a blues player's compressor. The overall loudness stays about the same as you turn it."
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "curve": "stock_vol",
+      "explanation": "Output level. 80 is unity gain."
+    },
+    {
+      "name": "Snap",
+      "max": 100,
+      "default": 30,
+      "explanation": "How much of the pick attack gets in before the grip: 0 clamps right away (0.2 ms), 100 lets the whole snap through (24 ms). 30 is about 1 ms."
+    },
+    {
+      "name": "Blend",
+      "max": 100,
+      "default": 100,
+      "explanation": "Squeezed against straight: 100 is all squeeze, lower mixes your dry signal back in (parallel compression: sustain, and you still feel your hands)."
+    },
+    {
+      "name": "Low",
+      "max": 20,
+      "default": 10,
+      "explanation": "Low end, +-12 dB around 140 Hz. 10 is flat."
+    },
+    {
+      "name": "High",
+      "max": 20,
+      "default": 10,
+      "explanation": "Top end, +-12 dB around 2.8 kHz. 10 is flat."
+    },
+    {
+      "name": "Hush",
+      "max": 100,
+      "default": 60,
+      "explanation": "The noise gate: how loud the noise between notes can get before it's pulled down. 0 is off, 60 (the default) is -48 dBFS, just above a cheap synth's or keyboard's hiss, 100 is -24 dBFS. With a noisy drive in the chain, try 85. Turn it up with a noisy drive in the chain until the gaps go quiet; turn it down if quiet notes get cut short."
+    }
+  ],
+  "icon_frames": [
+    "icon/icon_72x97.png",
+    "icon/icon_102x128.png"
+  ]
+}
