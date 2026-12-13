@@ -1,0 +1,78 @@
+{
+  "name": "TheDoor",
+  "filename": "GHDOOR",
+  "id": "0700a045",
+  "author": "daneguitarist",
+  "version": "0.20",
+  "display": "THE DOOR",
+  "badge": "GHR",
+  "description": "GerbilHamsterRecords THE DOOR: hearing the band from outside the club. Stomp it and the door swings shut: the highs go, the bass still comes through the wall, a loose door buzzes in its frame on the big low notes, and a thin hiss of the room gets out through the gap underneath. Stomp it again and the door's flung open. HUSH keeps the noise between notes down. Made to go after BOUNCER, works after anything.",
+  "kernel": "door.c",
+  "state_bytes": 112,
+  "scaffold": "cleanroom",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "dspload": 16,
+  "footswitch": {},
+  "params": [
+    {
+      "name": "Door",
+      "max": 100,
+      "default": 25,
+      "explanation": "How thick the door is: where the muffle starts. 0 is a bunker (120 Hz), 100 is a thin door (3.8 kHz). 25 is outside the club (about 300 Hz)."
+    },
+    {
+      "name": "Close",
+      "max": 100,
+      "default": 40,
+      "explanation": "How long the door takes to swing shut when you stomp: 0 is a slam (10 ms), 100 is slow (2.5 s). 40 is about a tenth of a second. Stomping it off always flings it open."
+    },
+    {
+      "name": "Thump",
+      "max": 100,
+      "default": 20,
+      "explanation": "How much bass comes through the wall: +0 to +12 dB around 100 Hz, only with the door shut."
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "curve": "stock_vol",
+      "explanation": "Output level. 80 is unity gain."
+    },
+    {
+      "name": "Hinge",
+      "max": 100,
+      "default": 40,
+      "explanation": "How loose the door is in its frame: 0 is solid, higher and the big low notes make it buzz against the frame, 100 buzzes on nearly every low note. Quiet playing never reaches it."
+    },
+    {
+      "name": "Leak",
+      "max": 100,
+      "default": 20,
+      "explanation": "The gap under the door: 0 is sealed, higher lets a thin hiss of the room's top end through (-30 to 0 dB of the 2 to 7 kHz band)."
+    },
+    {
+      "name": "Hush",
+      "max": 100,
+      "default": 60,
+      "explanation": "The noise gate: how loud the noise between notes can get before it's pulled down. 0 is off, 60 (the default) is -48 dBFS, just above a cheap synth's or keyboard's hiss, 100 is -24 dBFS. With a noisy drive in the chain, try 85. Turn it up if the gaps hiss; turn it down if quiet notes get cut short."
+    },
+    {
+      "name": "ON/OFF",
+      "values": [
+        "LATCH",
+        "UNLATCH"
+      ],
+      "default": 0,
+      "footswitch_toggle": true,
+      "trailing": true,
+      "explanation": "LATCH: tap to shut the door, tap to fling it open. UNLATCH: the door's shut only while you hold the switch."
+    }
+  ],
+  "icon_frames": [
+    "icon/icon_72x97.png",
+    "icon/icon_102x128.png"
+  ]
+}
