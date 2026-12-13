@@ -1,0 +1,60 @@
+{
+  "name": "PartyLine",
+  "filename": "GHPARTY",
+  "id": "0700a040",
+  "author": "daneguitarist",
+  "version": "0.20",
+  "display": "PARTY LINE",
+  "badge": "GHR",
+  "description": "GerbilHamsterRecords PARTY LINE: your guitar on an old shared country phone line. Narrow band, carbon-mic grit, crackle that follows your playing, a line that fades in and out, and the neighbors far off down the line.",
+  "kernel": "partyline.c",
+  "state_bytes": 172,
+  "scaffold": "cleanroom",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "dspload": 30,
+  "params": [
+    {
+      "name": "Line",
+      "max": 100,
+      "default": 50,
+      "explanation": "How bad the line is: 0 a decent old phone, 100 a tin can on a wet wire half a county away."
+    },
+    {
+      "name": "Fizz",
+      "max": 100,
+      "default": 30,
+      "explanation": "Crackle and fizz in the line. Play harder, it crackles more."
+    },
+    {
+      "name": "Fade",
+      "max": 100,
+      "default": 20,
+      "explanation": "The line fading and dipping now and then. It dips, but never swallows a note."
+    },
+    {
+      "name": "Party",
+      "max": 100,
+      "default": 0,
+      "explanation": "The other parties on the line: neighbors murmuring, far off down the line. They hush when you play. 0 is off."
+    },
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 100,
+      "explanation": "Dry guitar to the phone line. 100 is all phone."
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "curve": "stock_vol",
+      "explanation": "Output level. 80 is unity gain."
+    }
+  ],
+  "icon_frames": [
+    "icon/icon_72x97.png",
+    "icon/icon_102x128.png"
+  ]
+}
