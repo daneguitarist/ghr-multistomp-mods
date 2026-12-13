@@ -1,0 +1,72 @@
+{
+  "name": "LastHuman",
+  "filename": "GHLHR",
+  "id": "0700a042",
+  "author": "daneguitarist",
+  "version": "0.40",
+  "display": "THE LAST HUMAN RECORDING",
+  "badge": "GHR",
+  "description": "GerbilHamsterRecords THE LAST HUMAN RECORDING, stage 2: your playing treated as a recording from a damaged archive. Three versions at once - ORIGINAL, RECOVERED, DAMAGED - with one crossfade. Bands drop out, bit rot crinkles and smears it, the highs fade, and now and then a stretch goes thin, the archive gets STUCK on a moment (which rings on after it lets go) or SKIPS back and replays one. The recovery patches what it can, borrows passages from earlier in the archive to fill the damage (the same note, if it can find one), invents overtones that were never there, and sometimes makes it worse. Uses the slot's delay memory; without it, it falls back to stage 1.",
+  "kernel": "lhr.c",
+  "state_bytes": 188,
+  "scaffold": "cleanroom",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "dspload": 50,
+  "params": [
+    {
+      "name": "Xfade",
+      "max": 100,
+      "default": 50,
+      "explanation": "ORIGINAL (0) .. RECOVERED (50) .. DAMAGED (100), equal loudness all the way."
+    },
+    {
+      "name": "Bleed",
+      "max": 100,
+      "default": 13,
+      "explanation": "How loud the other two stay underneath: none .. -6 dB at 50 .. all three equal at 100. 13 is about -18 dB."
+    },
+    {
+      "name": "Wear",
+      "max": 100,
+      "default": 15,
+      "explanation": "How damaged the archive is (DAMAGE on the VST): bands lost, crinkle, smear, dull highs, and how often something goes wrong (thin stretches, STUCK, SKIP). 50 is the old maximum; past it: longer stucks, farther skips, deeper holes."
+    },
+    {
+      "name": "Trust",
+      "max": 100,
+      "default": 15,
+      "explanation": "The recovery's confidence: cautious .. bold .. inventive .. hallucinating. More patching, more borrowing, more inventions, more mistakes. Past ~31 it starts hallucinating; 50 is the old maximum, and it keeps going."
+    },
+    {
+      "name": "Rot",
+      "max": 100,
+      "default": 15,
+      "explanation": "How much worse it gets the longer it runs: adds to WEAR over the first three minutes. 50 is the old maximum."
+    },
+    {
+      "name": "Ring",
+      "max": 100,
+      "default": 50,
+      "explanation": "How long what was STUCK keeps ringing underneath after it lets go: 1 s .. 30 s (50 is about 5 s)."
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 70,
+      "explanation": "Low-pass on RECOVERED and DAMAGED, 700 Hz .. 9 kHz. The ORIGINAL is never filtered."
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "curve": "stock_vol",
+      "explanation": "Output level. 80 is unity gain."
+    }
+  ],
+  "icon_frames": [
+    "icon/icon_72x97.png",
+    "icon/icon_102x128.png"
+  ]
+}
