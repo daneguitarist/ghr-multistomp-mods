@@ -13,6 +13,12 @@
  *   sim defaults.txt fuzz      3 million blocks of slammed knobs, hot input and
  *        corrupted state; output must stay finite and recover
  *   SIMDBG=<word>,<word>...    prints those state words every 0.5 s (render)
+ *   MEMSCAN=<bytes>            after a render, reads that much of the delay memory
+ *        back as floats, the way the next effect in the slot might, and counts
+ *        NaN/Inf and anything bigger than 8. The pedal doesn't clear the memory
+ *        between effects, and stock delays and reverbs read it as audio without
+ *        checking, so an effect should leave none of either (both 0).
+ *   SIMFILL=<value>            what unwritten memory reads as (default 5.0)
  *
  * Delay memory: instance[3] gets a descriptor for a block of "SDRAM" mapped at
  * 0xC0000000 (705,600 bytes by default; SDSIZE=<bytes> to change it, NOSDRAM=1
@@ -38,7 +44,8 @@ static void sdram_setup(void) {
     size_t sz = getenv("SDSIZE") ? (size_t)atol(getenv("SDSIZE")) : 705600;
     void *m = mmap((void *)0xC0000000ul, 1u << 20, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
     if (m != (void *)0xC0000000ul) { fprintf(stderr, "mmap at 0xC0000000 failed\n"); exit(2); }
-    float *f = (float *)m; for (size_t k = 0; k < (1u << 18); k++) f[k] = 5.0f;   /* unwritten memory is LOUD, so any stray read shows */
+    float fillv = getenv("SIMFILL") ? (float)atof(getenv("SIMFILL")) : 5.0f;
+    float *f = (float *)m; for (size_t k = 0; k < (1u << 18); k++) f[k] = fillv;   /* unwritten memory is LOUD, so any stray read shows */
     ddesc[0] = 0xC0000000u; ddesc[1] = 0xC0000000u + (uint32_t)sz; ddesc[2] = (uint32_t)sz;
     inst[3] = ddesc;
 }
@@ -110,6 +117,17 @@ int main(int argc, char **argv) {
         }
         fclose(fo);
         printf("blocks %ld  nan %ld  peak %.4f\n", blk, nan, peak);
+        if (getenv("MEMSCAN") && inst[3]) {
+            /* what it leaves in the delay memory, read the way the next effect
+             * in the slot might read it: as floats */
+            long n = atol(getenv("MEMSCAN")) / 4, bad = 0, huge = 0; float mx = 0;
+            const uint32_t *wd = (const uint32_t *)0xC0000000ul;
+            for (long k = 0; k < n; k++) {
+                float v; memcpy(&v, &wd[k], 4);
+                if (!isfinite(v)) bad++; else { if (fabsf(v) > 8.0f) huge++; if (fabsf(v) > mx) mx = fabsf(v); }
+            }
+            printf("memory scan, %ld words: NaN/Inf %ld  bigger than 8: %ld  largest %.4g\n", n, bad, huge, mx);
+        }
         return nan ? 3 : 0;
     }
     if (!strcmp(mode, "preview")) {
