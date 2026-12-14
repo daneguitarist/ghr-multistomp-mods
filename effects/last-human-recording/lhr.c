@@ -34,7 +34,7 @@
  * itself: it never swallows a note. Mono: both outputs get the same.
  *
  * The archive: the input is always being written into the slot's delay
- * memory (the pedal's SDRAM, instance[3]) - three seconds of it, 16-bit.
+ * memory (the pedal's SDRAM, instance[3]) - three seconds of it, as floats.
  * STUCK, SKIP and the borrowed passages play from there. The descriptor is
  * checked word by word (same check as SKIPPING STONE); if the memory isn't
  * there, this is stage 1 again: only the lost stretches, no stuck, no skip,
@@ -132,10 +132,20 @@ typedef char lhr_state_size_check[(sizeof(LhrState) == SH_STATE_BYTES) ? 1 : -1]
 /* ---- the archive, in the slot's delay memory ------------------------------
  *   +0       bookkeeping (LhrMem, 256 bytes)
  *   +256     what each 23 ms hop of the archive was: note, level (128 x 2)
- *   +1280    the archive: 131072 16-bit samples, 2.97 s
- *   +263488  three stuck moments, copied out so they can ring for 30 s
- *            (4096 samples each, 64 bytes apart so they don't share cache
- *            rows with each other)                                        */
+ *   +1280    the archive: 131072 float samples, 2.97 s
+ *   +525568  three stuck moments, copied out so they can ring for 30 s
+ *            (4096 floats each, 64 bytes apart so they don't share cache
+ *            rows with each other)
+ *   574,912 bytes in all, of the 705,600 the slot has.
+ * Everything it leaves in the memory reads as an ordinary float - no NaN,
+ * no Inf, nothing huge - because the pedal doesn't clear the memory between
+ * effects and the next effect may read it as audio without checking (stock
+ * delays and reverbs do; thanks to Thomas Hammer for finding this). So:
+ * one float sample per word, clamped to +-4.0; the random state kept as two
+ * 16-bit halves; "no passage found" is 255, not 0xFFFFFFFF; the big
+ * bookkeeping numbers (time left, the search score, the notes) kept scaled
+ * down so they stay under 8; and every other word is a small whole number,
+ * which reads as a tiny float.                                           */
 #define RN        131072u              /* archive length (samples) */
 #define RMASK     (RN - 1u)
 #define HOPSH     10                   /* a hop is 1024 samples */
@@ -143,14 +153,20 @@ typedef char lhr_state_size_check[(sizeof(LhrState) == SH_STATE_BYTES) ? 1 : -1]
 #define GW        4096u                /* a stuck moment: the last 93 ms */
 #define GL        2048u                /* each grain: 46 ms, two at a time */
 #define GHALF     1024u
-#define QS        8192.0f              /* float -> 16 bit: +-4.0 full scale */
-#define QINV      1.2207031e-4f
+#define AMAX      4.0f                 /* the archive's full scale: +-4.0 */
+#define TSC       4.8828125e-4f        /* times left are kept in the memory /2048 */
+#define TUN       2048.0f
+#define SSC       7.8125e-3f           /* the search score is kept /128 */
+#define NNONE     (-4.0f)              /* "no note", as kept in the memory */
+/* a note (semitones from A440, -1000 = none) as kept in the memory, and back */
+#define NENC(n)   (((n) < -500.0f) ? NNONE : (n) * 0.0625f)
+#define NDEC(v)   (((v) < -3.5f) ? -1000.0f : (v) * 16.0f)   /* (real notes keep within +-2.7) */
 #define OFF_HOP   256u
 #define OFF_RING  1280u
-#define OFF_SLOT  263488u
-#define SLOT_STR  8256u                /* bytes: 8192 + 64 */
-#define MEM_BYTES 288256u
-#define MEM_MAGIC 0x4C485232u          /* "LHR2" */
+#define OFF_SLOT  525568u
+#define SLOT_STR  16448u               /* bytes: 16384 + 64 */
+#define MEM_BYTES 574912u
+#define MEM_MAGIC 0x4C485233u          /* "LHR3" (the 16-bit archive was "LHR2") */
 
 #define PL_OFF    0u
 #define PL_STUCK  1u
@@ -179,7 +195,7 @@ typedef struct {
 } LhrGrain;                  /* 8 words */
 
 typedef struct {
-    uint32_t magic, wpos, filled, rng;
+    uint32_t magic, wpos, filled, rngLo;     /* the random state: low 16 bits... */
     uint32_t evType, rd, fMode, fN;          /* event; fill mode, borrow position */
     uint32_t sK, sBest, sH0, sKMax;          /* the borrow search */
     float evT, evE, mDip, fT;                /* event time left + edge; mistake dip; fill time left */
@@ -187,9 +203,10 @@ typedef struct {
     float lvNow, nNow, sRand, nLk;           /* the moment being repaired: level, note; the last note heard */
     LhrGrain pl[4];                          /* 0-2 stuck/ringing, 3 the fill's ghost */
     float ringSc;                            /* what's ringing, held under one note's worth */
-} LhrMem;                                    /* 57 words = 228 bytes (of the 256 kept for it) */
+    uint32_t rngHi;                          /* ...and high 16 bits (a whole word of it can read as NaN) */
+} LhrMem;                                    /* 58 words = 232 bytes (of the 256 kept for it) */
 
-typedef char lhr_mem_size_check[(sizeof(LhrMem) == 228) ? 1 : -1];
+typedef char lhr_mem_size_check[(sizeof(LhrMem) == 232) ? 1 : -1];
 
 /* one grain player, one block: two overlapping 46 ms grains, each starting at a fresh random spot in the moment, so it holds
  * the moment as a texture rather than a loop. Reads the copied-out moment
@@ -200,7 +217,7 @@ typedef char lhr_mem_size_check[(sizeof(LhrMem) == 228) ? 1 : -1];
 #define GRAIN_BLOCK(pl_, slot_, out_) do { \
         uint32_t ph_ = (pl_)->ph & (GL - 16u); \
         uint32_t o1_ = (pl_)->o1 & (GW - GL - 1u), o2_ = (pl_)->o2 & (GW - GL - 1u); \
-        const int16_t *b16_; uint32_t s0_, mk_; \
+        const float *b16_; uint32_t s0_, mk_; \
         if ((pl_)->copyN >= GW) { b16_ = (slot_); s0_ = 0u; mk_ = GW - 1u; } \
         else { b16_ = ring; s0_ = (pl_)->src; mk_ = RMASK; } \
         if (ph_ == 0u || ph_ == GHALF) { \
@@ -210,16 +227,16 @@ typedef char lhr_mem_size_check[(sizeof(LhrMem) == 228) ? 1 : -1];
             uint32_t ro_ = s0_ + ((ph_ == 0u) ? o2_ : o1_) + GHALF + 384u; \
             float rf_[32]; int k_, m_; \
             _Pragma("UNROLL(1)") \
-            for (k_ = 0; k_ < 32; k_++) rf_[k_] = (float)b16_[(ro_ + 8u * (uint32_t)k_) & mk_]; \
-            uint32_t bo_ = 0u; float bxy_ = -1.0f, bden_ = 1.0f; \
+            for (k_ = 0; k_ < 32; k_++) rf_[k_] = b16_[(ro_ + 8u * (uint32_t)k_) & mk_]; \
+            uint32_t bo_ = 0u; float bxy_ = -1.0f, bden_ = 1.4901161e-8f; \
             _Pragma("UNROLL(1)") \
             for (m_ = 0; m_ < 12; m_++) { \
                 RNG_STEP(mrng); \
                 uint32_t c_ = mrng >> 21, co_ = s0_ + c_ + 384u; \
-                float xy_ = 0.0f, den_ = 1.0f; \
+                float xy_ = 0.0f, den_ = 1.4901161e-8f;  /* (one 16-bit step, squared) */ \
                 _Pragma("UNROLL(1)") \
                 for (k_ = 0; k_ < 32; k_++) { \
-                    float a_ = (float)b16_[(co_ + 8u * (uint32_t)k_) & mk_]; \
+                    float a_ = b16_[(co_ + 8u * (uint32_t)k_) & mk_]; \
                     xy_ += a_ * rf_[k_]; den_ += a_ * a_ + rf_[k_] * rf_[k_]; \
                 } \
                 if (m_ == 0 || xy_ * bden_ > bxy_ * den_) { bxy_ = xy_; bden_ = den_; bo_ = c_; } \
@@ -232,15 +249,14 @@ typedef char lhr_mem_size_check[(sizeof(LhrMem) == 228) ? 1 : -1];
         float t0_ = (float)(int32_t)ta_ * 9.765625e-4f, t1_ = (float)(int32_t)tb_ * 9.765625e-4f; \
         /* smoothstep windows (all but a Hann window): the two add to 1 */ \
         float w1_ = t0_ * t0_ * (3.0f - 2.0f * t0_), w1b_ = t1_ * t1_ * (3.0f - 2.0f * t1_); \
-        float dw1_ = (w1b_ - w1_) * (0.0625f * QINV); \
-        w1_ *= QINV; \
-        float w2_ = QINV - w1_, dw2_ = -dw1_; \
+        float dw1_ = (w1b_ - w1_) * 0.0625f; \
+        float w2_ = 1.0f - w1_, dw2_ = -dw1_; \
         uint32_t i1_ = s0_ + o1_ + ph_, i2_ = s0_ + o2_ + ((ph_ + GHALF) & (GL - 1u)); \
         int j_; \
         _Pragma("UNROLL(1)") \
         for (j_ = 0; j_ < SH_FRAMES; j_++) { \
-            float v1_ = (float)b16_[(i1_ + (uint32_t)j_) & mk_]; \
-            float v2_ = (float)b16_[(i2_ + (uint32_t)j_) & mk_]; \
+            float v1_ = b16_[(i1_ + (uint32_t)j_) & mk_]; \
+            float v2_ = b16_[(i2_ + (uint32_t)j_) & mk_]; \
             (out_)[j_] = w1_ * v1_ + w2_ * v2_; \
             w1_ += dw1_; w2_ += dw2_; \
         } \
@@ -351,9 +367,9 @@ void SH_AUDIO_FN(void **instance, void **ctx)
 
     /* ---- the archive: is the delay memory there? ------------------------ */
     LhrMem *mem = 0;
-    int16_t *ring = 0;
+    float *ring = 0;
     float *hopTab = 0;
-    const int16_t *slot0 = 0;
+    const float *slot0 = 0;
     {
         uintptr_t dp = (uintptr_t)instance[3];
         if (dp != 0u && (dp & 3u) == 0u) {
@@ -364,8 +380,8 @@ void SH_AUDIO_FN(void **instance, void **ctx)
                 && sz >= MEM_BYTES) {
                 mem    = (LhrMem *)(uintptr_t)b;
                 hopTab = (float *)(uintptr_t)(b + OFF_HOP);
-                ring   = (int16_t *)(uintptr_t)(b + OFF_RING);
-                slot0  = (const int16_t *)(uintptr_t)(b + OFF_SLOT);
+                ring   = (float *)(uintptr_t)(b + OFF_RING);
+                slot0  = (const float *)(uintptr_t)(b + OFF_SLOT);
             }
         }
     }
@@ -381,7 +397,7 @@ void SH_AUDIO_FN(void **instance, void **ctx)
         if (mem->evType > EV_SKIP || mem->fMode > FM_GHREQ) bad = 1;
         if (!(mem->evE >= 0.0f && mem->evE <= 1.0f && mem->fE >= 0.0f && mem->fE <= 1.0f))
             bad = 1;
-        if (!(mem->evT <= 12000.0f && mem->fT <= 12000.0f && mem->fAmt >= 0.0f && mem->fAmt <= 1.0f
+        if (!(mem->evT <= 6.0f && mem->fT <= 6.0f && mem->fAmt >= 0.0f && mem->fAmt <= 1.0f
               && mem->fG >= 0.0f && mem->fG <= 3.5f && mem->mDip >= 0.0f && mem->mDip <= 1.0f
               && mem->ringSc >= 0.0f && mem->ringSc <= 1.0001f))
             bad = 1;
@@ -398,13 +414,13 @@ void SH_AUDIO_FN(void **instance, void **ctx)
              * (field by field: a zeroing loop could become a memset call) */
             int k;
             mem->magic = magic;
-            mem->wpos = 0u; mem->filled = 0u; mem->rng = 0x2545F491u;
+            mem->wpos = 0u; mem->filled = 0u; mem->rngLo = 0xF491u; mem->rngHi = 0x2545u;
             mem->evType = EV_NONE; mem->rd = 0u; mem->fMode = FM_OFF; mem->fN = 0u;
             mem->sK = mem->sBest = mem->sH0 = mem->sKMax = 0u;
             mem->evT = mem->evE = mem->mDip = mem->fT = 0.0f;
             mem->fE = mem->fAmt = mem->fG = mem->sScore = 0.0f;
             mem->lvNow = mem->nNow = mem->sRand = 0.0f;
-            mem->nLk = -1000.0f;
+            mem->nLk = NNONE;
             mem->ringSc = 1.0f;
             #pragma UNROLL(1)
             for (k = 0; k < 4; k++) {
@@ -518,7 +534,7 @@ void SH_AUDIO_FN(void **instance, void **ctx)
      * carry on what was there, a ghost of the moment before) */
 #define FILL_START(amt_, len_) do { \
         mem->fAmt = ((amt_) > 1.0f) ? 1.0f : (amt_); \
-        mem->fT = (len_); \
+        mem->fT = (len_) * TSC; \
         mem->lvNow = st->envF; \
         mem->fMode = FM_OFF; \
         RNG_STEP(rnd); \
@@ -527,8 +543,8 @@ void SH_AUDIO_FN(void **instance, void **ctx)
             if (km_ > 126u) km_ = 126u; \
             if (km_ >= 18u) { \
                 mem->sH0 = mem->wpos >> HOPSH; mem->sKMax = km_; mem->sK = 18u; \
-                mem->sBest = 0xFFFFFFFFu; mem->sScore = 1.0e9f; \
-                mem->nNow = (st->lockAge < 0.3f * BLOCKS_PER_S) ? mem->nLk : -1000.0f; \
+                mem->sBest = 255u; mem->sScore = 4.0f;   /* none yet (0xFFFFFFFF would read as NaN) */ \
+                mem->nNow = (st->lockAge < 0.3f * BLOCKS_PER_S) ? mem->nLk : NNONE; \
                 RNG_STEP(rnd); \
                 mem->sRand = (RNG_UNI(rnd) < 0.6f * cx) ? 1.0f : 0.0f; \
                 mem->fMode = FM_SEARCH; \
@@ -579,14 +595,14 @@ void SH_AUDIO_FN(void **instance, void **ctx)
             } else if (type == 1) {
                 LhrGrain *gp = &mem->pl[pk];
                 evLen = (0.15f + 1.0f * u3) * (1.0f + 2.0f * dx) * BLOCKS_PER_S;
-                mem->evType = EV_STUCK; mem->evT = evLen;
+                mem->evType = EV_STUCK; mem->evT = evLen * TSC;
                 gp->state = PL_STUCK; gp->src = (mem->wpos - GW) & RMASK;
                 gp->copyN = 0u; gp->ph = GPH0((uint32_t)pk);
                 RNG_STEP(rnd); gp->o1 = rnd >> 21; RNG_STEP(rnd); gp->o2 = rnd >> 21;
                 gp->g = 0.0f;
             } else {
                 evLen = (0.1f + 0.4f * u3) * (1.0f + 2.0f * dx) * BLOCKS_PER_S;
-                mem->evType = EV_SKIP; mem->evT = evLen;
+                mem->evType = EV_SKIP; mem->evT = evLen * TSC;
                 mem->rd = (mem->wpos - (uint32_t)(int32_t)back) & RMASK;
             }
             /* does the recovery notice? (cautious: less often; bold: nearly always) */
@@ -721,15 +737,14 @@ void SH_AUDIO_FN(void **instance, void **ctx)
     }
     float fw = 0.0f, dfw = 0.0f;
     if (mem) {
-        uint32_t mrng = mem->rng;
+        uint32_t mrng = (mem->rngLo & 0xFFFFu) | ((mem->rngHi & 0xFFFFu) << 16);
         uint32_t w = mem->wpos & RMASK;
         #pragma UNROLL(1)
         for (i = 0; i < SH_FRAMES; i++) {
-            float q = xin[i] * QS;
-            if (!(q >= -32767.0f && q <= 32767.0f))
-                q = (q > 32767.0f) ? 32767.0f : (q < -32767.0f) ? -32767.0f : 0.0f;
-            q += (q >= 0.0f) ? 0.5f : -0.5f;              /* rounded, not truncated */
-            ring[(w + (uint32_t)i) & RMASK] = (int16_t)(int32_t)q;
+            float q = xin[i];
+            if (!(q >= -AMAX && q <= AMAX))                 /* clipped at +-4; NaN -> 0 */
+                q = (q > AMAX) ? AMAX : (q < -AMAX) ? -AMAX : 0.0f;
+            ring[(w + (uint32_t)i) & RMASK] = q;
         }
         w = (w + SH_FRAMES) & RMASK;
         mem->wpos = w;
@@ -739,13 +754,13 @@ void SH_AUDIO_FN(void **instance, void **ctx)
         if ((w & 1023u) == 0u) {
             uint32_t h = ((w - 1u) >> HOPSH) & (NHOP - 1u);
             hopTab[2u * h] = (st->lockAge < 0.3f * BLOCKS_PER_S && st->envF > 0.003f)
-                           ? mem->nLk : -1000.0f;
+                           ? mem->nLk : NNONE;
             hopTab[2u * h + 1u] = st->envF;
         }
 
         /* the event and its edges (25 ms in, 25 ms out) */
         uint32_t evType = mem->evType;
-        float evT = mem->evT - 1.0f;
+        float evT = mem->evT * TUN - 1.0f;
         if (evT < -1.0f) evT = -1.0f;
         float e0 = mem->evE;
         float eT = (evType != EV_NONE && evT > 0.0f) ? 1.0f : 0.0f;
@@ -754,7 +769,7 @@ void SH_AUDIO_FN(void **instance, void **ctx)
         if (e1 < 0.0f) e1 = 0.0f;
         if (eT > e0 && e1 > eT) e1 = eT;
         float de = (e1 - e0) * IN16;
-        mem->evT = evT;
+        mem->evT = evT * TSC;
         mem->evE = e1;
 
         /* SKIP: back a moment, replaying it */
@@ -763,7 +778,7 @@ void SH_AUDIO_FN(void **instance, void **ctx)
             float e = e0;
             #pragma UNROLL(1)
             for (i = 0; i < SH_FRAMES; i++) {
-                float sv = (float)ring[(rd + (uint32_t)i) & RMASK] * QINV;
+                float sv = ring[(rd + (uint32_t)i) & RMASK];
                 xin[i] += e * (sv - xin[i]);
                 e += de;
             }
@@ -779,7 +794,7 @@ void SH_AUDIO_FN(void **instance, void **ctx)
             for (k = 0; k < 3; k++) {
                 LhrGrain *gp = &mem->pl[k];
                 if (gp->state == PL_OFF || gp->copyN >= GW) continue;
-                int16_t *sl = (int16_t *)(uintptr_t)((uintptr_t)slot0 + (uint32_t)k * SLOT_STR);
+                float *sl = (float *)(uintptr_t)((uintptr_t)slot0 + (uint32_t)k * SLOT_STR);
                 uint32_t cn = gp->copyN & (GW - 1u), sr = gp->src;
                 int j;
                 #pragma UNROLL(1)
@@ -792,20 +807,20 @@ void SH_AUDIO_FN(void **instance, void **ctx)
         if (mem->fMode == FM_SEARCH) {
             uint32_t k = mem->sK, kEnd = k + 32u;
             if (kEnd > mem->sKMax + 1u) kEnd = mem->sKMax + 1u;
-            float lv = mem->lvNow, iv;
+            float lv = mem->lvNow, iv, nNow = NDEC(mem->nNow);
             RECIP(lv + 1.0e-4f, iv);
             #pragma UNROLL(1)
             for (; k < kEnd; k++) {
                 uint32_t h = (mem->sH0 - k) & (NHOP - 1u);
-                float hn = hopTab[2u * h], hl = hopTab[2u * h + 1u];
+                float hn = NDEC(hopTab[2u * h]), hl = hopTab[2u * h + 1u];
                 uint32_t hh = k * 0x9E3779B1u + mem->sH0 * 0x85EBCA77u + 0xb0u;
                 HASH32(hh);
                 float r = H_UNI(hh), sc;
                 if (mem->sRand > 0.5f) sc = r;                 /* hallucinating: anything */
                 else {
-                    float dn = hn - mem->nNow;
+                    float dn = hn - nNow;
                     if (dn < 0.0f) dn = -dn;
-                    if (hn < -500.0f || mem->nNow < -500.0f) dn = 6.0f;
+                    if (hn < -500.0f || nNow < -500.0f) dn = 6.0f;
                     if (dn > 12.0f) dn = 12.0f;
                     float lr = (hl - lv) * iv;
                     if (lr < 0.0f) lr = -lr;
@@ -814,11 +829,11 @@ void SH_AUDIO_FN(void **instance, void **ctx)
                 }
                 if (hl < 0.15f * lv) sc += 50.0f;              /* never borrow silence */
                 if (!(hl >= 0.0f && hl < 100.0f && hn > -2000.0f && hn < 200.0f)) sc = 1.0e9f;
-                if (sc < mem->sScore) { mem->sScore = sc; mem->sBest = k; }
+                if (sc * SSC < mem->sScore) { mem->sScore = sc * SSC; mem->sBest = k; }
             }
             mem->sK = k;
             if (k > mem->sKMax) {
-                if (mem->sBest <= 126u && mem->sScore < 40.0f) {
+                if (mem->sBest <= 126u && mem->sScore < 40.0f * SSC) {
                     uint32_t h = (mem->sH0 - mem->sBest) & (NHOP - 1u);
                     /* loudness matched - against the louder of that hop and
                      * the next (the passage plays on into it), and never
@@ -880,13 +895,13 @@ void SH_AUDIO_FN(void **instance, void **ctx)
                 LhrGrain *gp = &mem->pl[k];
                 uint32_t stt = gp->state;
                 if (stt == PL_OFF) continue;
-                const int16_t *sl = slot0;
+                const float *sl = slot0;
                 if (k == 3) {
                     if (stt != PL_GHOST || mem->fMode != FM_GHOST) { gp->state = PL_OFF; continue; }
                     gp->copyN = 0u;                      /* the ghost plays from the archive */
                 } else {
                     if (stt == PL_GHOST) { gp->state = PL_OFF; continue; }
-                    sl = (const int16_t *)(uintptr_t)((uintptr_t)slot0 + (uint32_t)k * SLOT_STR);
+                    sl = (const float *)(uintptr_t)((uintptr_t)slot0 + (uint32_t)k * SLOT_STR);
                     if (stt == PL_STUCK && (haveStuck || evType != EV_STUCK)) {
                         stt = PL_RING; gp->state = PL_RING;
                         if (gp->g < 0.3f) gp->g = 0.6f;
@@ -931,7 +946,7 @@ void SH_AUDIO_FN(void **instance, void **ctx)
 
         /* the repair, sounding: faded in and out like the damage (25 ms) */
         {
-            float fT = mem->fT - 1.0f;
+            float fT = mem->fT * TUN - 1.0f;
             if (fT < -1.0f) fT = -1.0f;
             uint32_t fm = mem->fMode;
             float f0e = mem->fE;
@@ -945,7 +960,7 @@ void SH_AUDIO_FN(void **instance, void **ctx)
                 float fg = mem->fG;
                 #pragma UNROLL(1)
                 for (i = 0; i < SH_FRAMES; i++)
-                    fb[i] = (float)ring[(n + (uint32_t)i) & RMASK] * QINV * fg;
+                    fb[i] = ring[(n + (uint32_t)i) & RMASK] * fg;
                 mem->fN = (n + SH_FRAMES) & RMASK;
             }
             fw = f0e * mem->fAmt;
@@ -955,10 +970,10 @@ void SH_AUDIO_FN(void **instance, void **ctx)
                 mem->fMode = FM_OFF; mem->pl[3].state = PL_OFF;
             }
             if (fm == FM_SEARCH && fT <= 0.0f) mem->fMode = FM_OFF;
-            mem->fT = fT;
+            mem->fT = fT * TSC;
             mem->fE = f1e;
         }
-        mem->rng = mrng;
+        mem->rngLo = mrng & 0xFFFFu; mem->rngHi = mrng >> 16;
     }
 
     /* the grain smoothed: fresh attacks come in as a ghost of themselves.
@@ -1019,7 +1034,7 @@ void SH_AUDIO_FN(void **instance, void **ctx)
     if (lockAge > 1.0e6f) lockAge = 1.0e6f;
     float t1 = st->t1, t2 = st->t2, top = st->top;
     float nLk = -1000.0f;
-    if (mem) nLk = mem->nLk;
+    if (mem) nLk = NDEC(mem->nLk);
     float g0 = dg0a, g1 = dg1a, g2 = dg2a, g3 = dg3a;
     float r0 = rg0a, r1 = rg1a, r2 = rg2a, r3 = rg3a;
 
@@ -1138,6 +1153,6 @@ void SH_AUDIO_FN(void **instance, void **ctx)
     st->t1 = t1; st->t2 = t2; st->top = top;
     st->gO = gO1; st->gR = gR1; st->gD = gD1;
     st->blk = blk + 1u;
-    if (mem) mem->nLk = nLk;
+    if (mem) mem->nLk = NENC(nLk);
     st->rng = rnd;
 }
