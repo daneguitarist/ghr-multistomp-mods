@@ -178,10 +178,19 @@ The rules that kept the pedal alive:
   approximations.
 * Every kernel must check that it has been set up, and write silence if not, and clamp
   its output. Both rules come from real crashed pedals.
-* **An effect that's switched off isn't run at all.** We found this out with BOUNCER's
-  first version, which tried to keep squeezing while its footswitch worked a door: on the
-  MS-50G+, off means skipped. So the footswitch is on/off (or hold, with UNLATCH), and
-  the door became its own effect.
+* **What an effect leaves in the delay memory, the next one may read.** The pedal doesn't
+  clear a slot's delay memory between effects, and the stock delays and reverbs read it
+  as audio without checking. So every word an effect leaves there should read as an
+  ordinary float: samples stored as floats (two 16-bit samples in one word can read as
+  NaN), no all-ones markers, no raw random-number state, nothing huge. Thomas Hammer
+  found this one ([#8](https://github.com/thammer/stomphacks/issues/8)); `tools/sim`
+  checks for it with `MEMSCAN`.
+* **An effect that's switched off isn't run at all** (on our MS-50G+, firmware 1.10;
+  Thomas measured the opposite on an MS-70CDR+ with firmware 1.20, so it may depend on
+  the pedal or the firmware). We found this out with BOUNCER's first version, which tried
+  to keep squeezing while its footswitch worked a door: on our MS-50G+, off means
+  skipped. So the footswitch is on/off (or hold, with UNLATCH), and the door became its
+  own effect.
 * The screen is a 160 x 128 black-and-white LCD with a backlight colour picked by the
   effect's category. An effect's picture is 1-bit, 102 x 128 and 72 x 97 pixels:
   enough for real pixel art.
