@@ -14,6 +14,12 @@
  *        corrupted state; output must stay finite and recover
  *   SIMDBG=<word>,<word>...    prints those state words every 0.5 s (render)
  *
+ * Delay memory: instance[3] gets a descriptor for a block of "SDRAM" mapped at
+ * 0xC0000000 (705,600 bytes by default; SDSIZE=<bytes> to change it, NOSDRAM=1
+ * for none), the way the pedal hands a slot its delay memory. Unwritten memory reads back
+ * LOUD (5.0), so an effect that reads before it writes shows up at once.
+ * Linux only (it maps that address).
+ *
  * Build: gcc -O2 -std=gnu99 -ffp-contract=off -I<dir with sh_params.h> \
  *            -o sim sim.c your_kernel.c -lm
  * It can't prove timing or the TI compiler's code - the pipeline's REPORT.md and
@@ -24,11 +30,22 @@
 #include <string.h>
 #include <math.h>
 #include "sh_params.h"
+#include <sys/mman.h>
+static void *inst[4], *ctxv[16];
+static uint32_t ddesc[3];
+static void sdram_setup(void) {
+    if (getenv("NOSDRAM")) { inst[3] = NULL; return; }
+    size_t sz = getenv("SDSIZE") ? (size_t)atol(getenv("SDSIZE")) : 705600;
+    void *m = mmap((void *)0xC0000000ul, 1u << 20, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+    if (m != (void *)0xC0000000ul) { fprintf(stderr, "mmap at 0xC0000000 failed\n"); exit(2); }
+    float *f = (float *)m; for (size_t k = 0; k < (1u << 18); k++) f[k] = 5.0f;   /* unwritten memory is LOUD, so any stray read shows */
+    ddesc[0] = 0xC0000000u; ddesc[1] = 0xC0000000u + (uint32_t)sz; ddesc[2] = (uint32_t)sz;
+    inst[3] = ddesc;
+}
 
 static float coef[16];
 static uint32_t state[64];          /* 256 bytes: the pedal grants >= 192 */
 static float bus[32];
-static void *inst[4], *ctxv[16];
 static int nparams; static int pslot[12], pmax[12], pvol[12]; static float pdef[12]; static char pname[12][16];
 
 static float knob_to_coef(int k, float v) {     /* v in clicks 0..max */
@@ -48,7 +65,7 @@ int main(int argc, char **argv) {
     FILE *df = fopen(argv[1], "r");
     while (nparams < 12 && fscanf(df, "%d %f %d %d %15s", &pslot[nparams], &pdef[nparams], &pmax[nparams], &pvol[nparams], pname[nparams]) == 5) nparams++;
     fclose(df);
-    inst[1] = coef; inst[2] = state; ctxv[1] = bus;
+    inst[1] = coef; inst[2] = state; ctxv[1] = bus; sdram_setup();
     const char *mode = argv[2];
     if (!strcmp(mode, "render")) {
         /* sim defaults.txt render in.f32 out.f32 script.txt
