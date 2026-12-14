@@ -41,7 +41,7 @@
 #define FS          44100.0f
 #define RING        65536u             /* 1.49 s of mono float */
 #define RING_MASK   (RING - 1u)
-#define RING_BYTES  (RING * 4u)        /* 262,144 B: half the 529,200 B safe cap */
+#define RING_BYTES  (RING * 4u)        /* 262,144 B of the slot's 705,600 */
 #define MAX_SLICE   32768.0f           /* 0.74 s: the longest repeat */
 #define MIN_SLICE   48.0f
 
@@ -253,7 +253,9 @@ void SH_AUDIO_FN(void **instance, void **ctx)
         if (buf) {
             /* record (always while off; while rolling, until enough is in) */
             if (engaged == 0.0f || t < keep) {
-                buf[wpos & RING_MASK] = x;
+                float xw = x;   /* a bad value from an effect earlier in the chain doesn't stay in the memory */
+                if (!(xw > -8.0f && xw < 8.0f)) xw = 0.0f;
+                buf[wpos & RING_MASK] = xw;
                 wpos = (wpos + 1u) & RING_MASK;
             }
             if (engaged != 0.0f) {

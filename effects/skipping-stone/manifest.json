@@ -3,7 +3,7 @@
   "filename": "GHSKIP",
   "id": "0700a043",
   "author": "daneguitarist",
-  "version": "0.10",
+  "version": "0.11",
   "display": "SKIPPING STONE",
   "badge": "GHR",
   "description": "GerbilHamsterRecords SKIPPING STONE: a Kaos-pad style loop roll. Hold the switch: what you just hit repeats in a really fast stutter that slows down as it goes, like a stone skipping across water, and lets go when you do. SINK makes the repeats sag, darken and fade as the stone runs out of steam.",
