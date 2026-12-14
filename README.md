@@ -4,15 +4,14 @@
 
 ![A very dusty MS-50G+ on the desk, about to learn some new tricks](images/dusty-pedal.jpg)
 
-This pedal sat on a desk for years, mostly gathering dust. Now it runs effects we
+This pedal sat on a desk for years, mostly gathering dust. Now it runs six effects we
 wrote ourselves: they sit in the pedal's effect list right next to Zoom's, with their
 own names, knobs and pictures, and they chain like any other effect.
 
 None of it replaces the pedal's firmware. The MS Plus pedals load each effect as its
 own file, and [Stomphacks](https://github.com/thammer/stomphacks) by Thomas Hammer
 (Waveformer) worked out how to build new ones from scratch and install them safely.
-This repo is how we used it: what we did, in what order, what we added along the way,
-and (soon) the effects we made.
+This repo is the effects we made with it (source, MIT), and how we went about it.
 
 > **Read this first.** Putting DIY effects on a pedal can brick it for good. The person
 > who built the tools lost two pedals working it out. Follow the Stomphacks
@@ -23,7 +22,7 @@ and (soon) the effects we made.
 
 ## The effects
 
-![PARTY LINE, ROT and THE LAST HUMAN RECORDING on the pedal's screen](images/screens.png)
+![The six effects' pictures on the pedal's screen](images/screens.png)
 
 **PARTY LINE** - your guitar on an old shared country phone line. A narrow, honky band
 and carbon-microphone grit; crackle and fizz that follow how hard you play; a line that
@@ -38,29 +37,84 @@ the note itself, so a fading chord gets grainier but never chokes into silence. 
 new chord and it comes back fresh; rest a moment and the shelf restocks.
 Knobs: ROT, SHELF, MOLD, TONE, MIX, LEVEL.
 
-**THE LAST HUMAN RECORDING** (stage 1) - the pedal version of our
+**THE LAST HUMAN RECORDING** - the pedal version of our
 [VST](https://gerbilhamsterrecords.com). Whatever you play is treated as a recording
 recovered from a damaged archive, and you hear three versions at once: the ORIGINAL,
 the DAMAGED copy (bands dropping out and drifting back, bit rot crinkle and smear, dull
 highs, stretches gone thin), and the RECOVERED one, a restoration that patches what it
-can, smooths the grain into ghosts of the attacks, invents overtones that were never
-there, and sometimes mistakes good music for damage. One knob crossfades between them.
-Knobs: XFADE, BLEED, WEAR, TRUST, ROT, TONE, LEVEL.
-*Stage 1: the parts that need the pedal's delay memory (stuck and skipping stretches,
-borrowed passages, the room) come later, once that memory is figured out.*
+can, invents overtones that were never there, and sometimes mistakes good music for
+damage. One knob crossfades between them. Now and then the archive gets STUCK on a
+moment, which rings on after it lets go, or SKIPS back and replays one, and the recovery
+borrows passages from earlier in the archive to fill the damage (the same note, if it
+can find one). It keeps three seconds of you in the slot's delay memory for that.
+Knobs: XFADE, BLEED, WEAR, TRUST, ROT, RING, TONE, LEVEL.
 
-All three are mono (both outputs carry the same signal), keep the highs soft, and are
-click-free on bypass and knob moves.
+**SKIPPING STONE** - a Kaos-pad style loop roll. Hold the footswitch: what you just hit
+repeats in a really fast stutter that slows down as it goes, like a stone skipping
+across water, and lets go when you do. SINK makes the repeats sag, darken and fade as
+the stone runs out of steam.
+Knobs: TEMPO, FAST, SLOW, DRAG, PATH, SINK, LEVEL, then ON/OFF (it starts on UNLATCH,
+hold to skip; LATCH = tap on, tap off).
 
-**Get them: coming soon.** While we build and test, our effects use Stomphacks'
-"playground" IDs, which are only for your own pedal and must never be shared, so they
-can't go out yet. We've asked Stomphacks for GHR's own ID range; once it's assigned
-and the effects are switched over and tested again on the pedal, the source arrives
-here under `effects/` (MIT) and ready-to-install files go on itch.io, pay what you want.
+**BOUNCER** - the first thing in the chain, for a guitar or a synth. INPUT sets how
+hard you hit it (cut a hot synth, push a quiet guitar), GRIP is a heavy, smooth, bluesy
+compressor that evens everything out, SNAP lets the pick attack in first, then a little
+EQ and a soft ceiling so nothing gets past. HUSH is a noise gate, because squeezing
+lifts the hiss between notes; 60 sits just above a cheap keyboard's hiss. Leave it on.
+Knobs: INPUT, GRIP, LEVEL, SNAP, BLEND, LOW, HIGH, HUSH.
 
-**Tested on:** one MS-50G+, firmware 1.10. PARTY LINE and ROT have been installed,
-played and uninstalled on it. THE LAST HUMAN RECORDING stage 1 has passed everything on
-the PC and is next for the pedal.
+**THE DOOR** - hearing the band from outside the club. Put it after BOUNCER and stomp
+it: the door swings shut, the highs go, the bass still comes through the wall, a loose
+door buzzes in its frame on the big low notes, and a thin hiss of the room gets out
+through the gap underneath. Stomp it again and the door's flung open. Works after
+anything: a synth, a drum machine, THE LAST HUMAN RECORDING.
+Knobs: DOOR, CLOSE, THUMP, LEVEL, HINGE, LEAK, HUSH, then ON/OFF (UNLATCH = the door's
+shut only while you hold the switch).
+
+All six are mono (both outputs carry the same signal) and click-free on bypass and knob
+moves. They stack: SKIPPING STONE and THE LAST HUMAN RECORDING run together in one patch
+with room to spare.
+
+| Effect | File | ID | DSP load (of 270) |
+|---|---|---|---|
+| PARTY LINE | GHPARTY.ZD2 | 0x0700A040 | 30 |
+| ROT | GHROT.ZD2 | 0x0700A041 | 20 |
+| THE LAST HUMAN RECORDING | GHLHR.ZD2 | 0x0700A042 | 50 |
+| SKIPPING STONE | GHSKIP.ZD2 | 0x0700A043 | 24 |
+| BOUNCER | GHBOUNCE.ZD2 | 0x0700A044 | 16 |
+| THE DOOR | GHDOOR.ZD2 | 0x0700A045 | 16 |
+
+The IDs are GHR's own range from Stomphacks (low16 0xA040-0xA07F, filename prefix GH,
+author `daneguitarist`), so they won't collide with anyone else's effects.
+
+**Tested on:** one MS-50G+, firmware 1.10. Every effect, built from the source here, has
+been installed, read back off the pedal and compared byte for byte, played, and
+uninstalled again (December 2026). We don't own the other MS Plus pedals, so we haven't
+tried them there.
+
+---
+
+## Get them
+
+**Build them yourself.** Everything you need is here and in Stomphacks:
+
+1. Set up [Stomphacks](https://github.com/thammer/stomphacks) as its README says
+   (Python, TI's free C6000 code generation tools 8.5.0.LTS, and on Windows, Git for
+   Windows for the build script).
+2. Copy one of our folders from `effects/` into Stomphacks' `effects/` folder.
+3. Build it: `python tools/zd2_make_effect.py effects/<folder>/manifest.json`. You get
+   the `.ZD2` file and a `REPORT.md` that checks everything about it.
+4. Install it with `tools-pedal/pedal_diy.py`, exactly as
+   [SAFETY.md](https://github.com/thammer/stomphacks/blob/main/SAFETY.md) describes: a
+   dry run first, autosave off, try it in the current patch only, never save while
+   you're testing.
+
+**Install from your browser: coming.** Thomas has offered to build our effects for the
+whole MS Plus family and host them on [sym.bios.is](https://sym.bios.is), so you can
+install them straight from a browser. We'll link it here when it's up.
+
+They're free. If they end up in your music and you want to say thanks:
+[ko-fi.com/gerbilhamsterrecords](https://ko-fi.com/gerbilhamsterrecords). Never expected.
 
 ---
 
@@ -97,35 +151,37 @@ The rules that kept the pedal alive:
   turning the pedal off and on brings back the last saved patch, which never had it.
 * If a transfer ever gets stuck, **do not unplug or power off the pedal.** Leave it on.
 * Only one program talks to the pedal at a time (close Zoom Guitar Lab and browser tabs).
+* Take your effects out of the current patch before installing or uninstalling anything.
 
 ## What we added
 
-* **`patches/stomphacks_spaces_fix.diff`** - the build script lost its way when the
-  folder path had spaces in it (any Windows user folder with a space, for a start).
-  A three-line fix.
-* **`patches/stomphacks_icon_art.diff`** - lets an effect bring its own hand-drawn
-  picture: put `"icon_art": "icon"` in the manifest and 1-bit PNGs named
-  `icon_72x97.png` and `icon_102x128.png` (black = ink) in that folder. Any frame
-  without art still gets the default drawn box.
 * **`tools/sim/`** - a simulated pedal. It runs a kernel exactly the way the firmware
-  calls it (16-sample blocks, the knob table, the bypass ramp, chain-edit re-inits), and
-  it torture-tests it before it goes near hardware: 200,000 calls on garbage (the effect
-  browser runs effects before they're set up), millions of blocks of slammed knobs and
-  corrupted memory. Every one of our effects passed it before its first install. It can
-  render audio too, so you can hear an effect before it's on the pedal.
+  calls it (16-sample blocks, the knob table, the bypass ramp, chain-edit re-inits, and
+  a slot's delay memory), and it torture-tests it before it goes near hardware: 200,000
+  calls on garbage (the effect browser runs effects before they're set up), millions of
+  blocks of slammed knobs and corrupted memory. Every one of our effects passed it
+  before its first install. It renders audio too, so you can hear an effect before it's
+  on the pedal.
 * **`tools/mz_dspload.py`** - lists the processing load every effect in *your own* pedal
   backup declares, so a new effect can declare an honest number. (The pedal trusts that
   number completely and never measures.)
+* A fix for building from a folder with spaces in its path (any Windows user folder
+  with a space, for a start). It's part of Stomphacks itself now
+  ([#9](https://github.com/thammer/stomphacks/pull/9)).
 
 ## What the pedal allows (as far as we know)
 
 * 44.1 kHz, float32, 16 samples per call, the kernel processes the bus in place.
-* 188 bytes of working memory per effect, proven. No delay memory yet: its rules aren't
-  documented, so no delays, reverbs, freezes or stutters for now.
+* 188 bytes of working memory per effect, plus the slot's delay memory (SKIPPING STONE
+  and THE LAST HUMAN RECORDING use it, following Stomphacks' rules).
 * No calls, no divides, no math library: everything is multiplies, adds and small
   approximations.
 * Every kernel must check that it has been set up, and write silence if not, and clamp
   its output. Both rules come from real crashed pedals.
+* **An effect that's switched off isn't run at all.** We found this out with BOUNCER's
+  first version, which tried to keep squeezing while its footswitch worked a door: on the
+  MS-50G+, off means skipped. So the footswitch is on/off (or hold, with UNLATCH), and
+  the door became its own effect.
 * The screen is a 160 x 128 black-and-white LCD with a backlight colour picked by the
   effect's category. An effect's picture is 1-bit, 102 x 128 and 72 x 97 pixels:
   enough for real pixel art.
@@ -138,8 +194,7 @@ The rules that kept the pedal alive:
   here stands on.
 * [zoom-zt2](https://github.com/mungewell/zoom-zt2) by mungewell, MIT: talking to Zoom
   pedals over USB-MIDI, and the ZD2/ZIC file handling.
-* The effects (coming), pictures, simulator and patches here: GerbilHamsterRecords, MIT
-  (see `LICENSE`).
+* The effects, pictures and simulator here: GerbilHamsterRecords, MIT (see `LICENSE`).
 
 No Zoom code, files or readbacks are in this repo. Zoom and MultiStomp are Zoom
 Corporation's trademarks; this project has nothing to do with them.
