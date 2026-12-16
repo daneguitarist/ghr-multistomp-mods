@@ -30,8 +30,13 @@
  *   RING   how long what was stuck rings on: 1 .. 30 s
  *   TONE   low-pass on RECOVERED and DAMAGED; ORIGINAL is never filtered
  *   LEVEL
+ *   WIDTH  MONO (the default: both outputs get the same, as in v0.41) or
+ *          STEREO: ORIGINAL keeps the width of a stereo effect earlier in the
+ *          chain, and RECOVERED and DAMAGED stay in the middle - the archive is
+ *          mono, so the past has lost its width. A guitar going straight in
+ *          sounds the same either way. Switching is a short crossfade.
  * A lost stretch goes thin, never silent, and a lost band keeps 35-60% of
- * itself: it never swallows a note. Mono: both outputs get the same.
+ * itself: it never swallows a note.
  *
  * The archive: the input is always being written into the slot's delay
  * memory (the pedal's SDRAM, instance[3]) - three seconds of it, as floats.
@@ -204,9 +209,10 @@ typedef struct {
     LhrGrain pl[4];                          /* 0-2 stuck/ringing, 3 the fill's ghost */
     float ringSc;                            /* what's ringing, held under one note's worth */
     uint32_t rngHi;                          /* ...and high 16 bits (a whole word of it can read as NaN) */
-} LhrMem;                                    /* 58 words = 232 bytes (of the 256 kept for it) */
+    float width;                             /* WIDTH on its way: 0 MONO .. 1 STEREO */
+} LhrMem;                                    /* 59 words = 236 bytes (of the 256 kept for it) */
 
-typedef char lhr_mem_size_check[(sizeof(LhrMem) == 232) ? 1 : -1];
+typedef char lhr_mem_size_check[(sizeof(LhrMem) == 236) ? 1 : -1];
 
 /* one grain player, one block: two overlapping 46 ms grains, each starting at a fresh random spot in the moment, so it holds
  * the moment as a texture rather than a loop. Reads the copied-out moment
@@ -285,6 +291,7 @@ void SH_AUDIO_FN(void **instance, void **ctx)
     float tRing  = coef[SH_PARAM_RING];
     float tTone  = coef[SH_PARAM_TONE];
     float tLev   = coef[SH_PARAM_LEVEL];
+    float tWid   = coef[SH_PARAM_WIDTH];
     if (!(fade   >= 0.0f && fade   <= 1.0f))   ok = 0;
     if (!(tX     >= 0.0f && tX     <= 1.001f)) ok = 0;
     if (!(tBl    >= 0.0f && tBl    <= 1.001f)) ok = 0;
@@ -294,6 +301,7 @@ void SH_AUDIO_FN(void **instance, void **ctx)
     if (!(tRing  >= 0.0f && tRing  <= 1.001f)) ok = 0;
     if (!(tTone  >= 0.0f && tTone  <= 1.001f)) ok = 0;
     if (!(tLev   >= 0.0f && tLev   <= 1.6f))   ok = 0;
+    if (!(tWid   >= 0.0f && tWid   <= 1.001f)) ok = 0;
 
     if (!ok) {
         #pragma UNROLL(1)
@@ -399,7 +407,8 @@ void SH_AUDIO_FN(void **instance, void **ctx)
             bad = 1;
         if (!(mem->evT <= 6.0f && mem->fT <= 6.0f && mem->fAmt >= 0.0f && mem->fAmt <= 1.0f
               && mem->fG >= 0.0f && mem->fG <= 3.5f && mem->mDip >= 0.0f && mem->mDip <= 1.0f
-              && mem->ringSc >= 0.0f && mem->ringSc <= 1.0001f))
+              && mem->ringSc >= 0.0f && mem->ringSc <= 1.0001f
+              && mem->width >= 0.0f && mem->width <= 1.0f))
             bad = 1;
         {
             int k;
@@ -422,6 +431,7 @@ void SH_AUDIO_FN(void **instance, void **ctx)
             mem->lvNow = mem->nNow = mem->sRand = 0.0f;
             mem->nLk = NNONE;
             mem->ringSc = 1.0f;
+            mem->width = (tWid > 0.5f) ? 1.0f : 0.0f;
             #pragma UNROLL(1)
             for (k = 0; k < 4; k++) {
                 LhrGrain *gp = &mem->pl[k];
@@ -1038,10 +1048,25 @@ void SH_AUDIO_FN(void **instance, void **ctx)
     float g0 = dg0a, g1 = dg1a, g2 = dg2a, g3 = dg3a;
     float r0 = rg0a, r1 = rg1a, r2 = rg2a, r3 = rg3a;
 
+    /* WIDTH: MONO .. STEREO, a 17 ms crossfade (without the delay memory it
+     * just switches) */
+    float wdT = (tWid > 0.5f) ? 1.0f : 0.0f;
+    float wd = wdT, dwd = 0.0f;
+    if (mem) {
+        float w0 = mem->width, w1 = wdT;
+        if (w1 > w0 + 0.020833334f) w1 = w0 + 0.020833334f;
+        if (w1 < w0 - 0.020833334f) w1 = w0 - 0.020833334f;
+        wd = w0; dwd = (w1 - w0) * 0.0625f;
+        mem->width = w1;
+    }
+
     for (i = 0; i < SH_FRAMES; i++) {
         float a = eff[i];
         float b = eff[i + SH_CH_B_OFFSET];
-        float x = 0.5f * (a + b);                 /* ORIGINAL (mono) */
+        float x = 0.5f * (a + b);                 /* the input, mono */
+        float xa = x + wd * (a - x);              /* ORIGINAL: mono, or as wide as it came */
+        float xb = x + wd * (b - x);
+        wd += dwd;
         float xd = xin[i];                        /* ...and what the archive gave back */
 
         /* smear: three fixed all-passes, mixed in by damage */
@@ -1119,12 +1144,13 @@ void SH_AUDIO_FN(void **instance, void **ctx)
         t1 += cT * (made - t1);
         t2 += cT * (t1 - t2);
         top += CTOP * (t2 - top);
-        float w = gO * x + top;
+        float wa = gO * xa + top;                /* RECOVERED and DAMAGED in the middle */
+        float wb = gO * xb + top;
 
         /* level, bypass */
         lev += 0.002f * (tLev - lev);
-        float oa = w * lev;
-        float ob = oa;
+        float oa = wa * lev;
+        float ob = wb * lev;
         oa = a + fade * (oa - a);
         ob = b + fade * (ob - b);
 

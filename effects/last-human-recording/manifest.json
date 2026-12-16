@@ -3,7 +3,7 @@
   "filename": "GHLHR",
   "id": "0700a042",
   "author": "daneguitarist",
-  "version": "0.41",
+  "version": "0.50",
   "display": "THE LAST HUMAN RECORDING",
   "badge": "GHR",
   "description": "GerbilHamsterRecords THE LAST HUMAN RECORDING, stage 2: your playing treated as a recording from a damaged archive. Three versions at once - ORIGINAL, RECOVERED, DAMAGED - with one crossfade. Bands drop out, bit rot crinkles and smears it, the highs fade, and now and then a stretch goes thin, the archive gets STUCK on a moment (which rings on after it lets go) or SKIPS back and replays one. The recovery patches what it can, borrows passages from earlier in the archive to fill the damage (the same note, if it can find one), invents overtones that were never there, and sometimes makes it worse. Uses the slot's delay memory; without it, it falls back to stage 1.",
@@ -63,6 +63,15 @@
       "default": 80,
       "curve": "stock_vol",
       "explanation": "Output level. 80 is unity gain."
+    },
+    {
+      "name": "Width",
+      "values": [
+        "MONO",
+        "STEREO"
+      ],
+      "default": 0,
+      "explanation": "MONO (as it always was) or STEREO: what you play keeps the width of a stereo effect earlier in the chain, and the archive's RECOVERED and DAMAGED stay in the middle. A guitar going straight in sounds the same either way."
     }
   ],
   "icon_frames": [
