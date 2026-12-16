@@ -1,0 +1,113 @@
+{
+  "name": "Dustbowl",
+  "filename": "GHDUST",
+  "id": "0700a046",
+  "author": "daneguitarist",
+  "version": "0.16",
+  "display": "DUSTBOWL",
+  "badge": "GHR",
+  "description": "GerbilHamsterRecords DUSTBOWL: whatever you play is played into a beat-up resonator guitar that's been out in the desert. Six strings ring along with you at their own pitches, the cone and the brass body ring under them, DUST makes it all hang in the air, then sing on forever, then warble, and only at the very top a loose biscuit and crackling sand; and it all echoes off a canyon that grows the disc as it opens. Every note you hit strums the strings like a harp, harder the harder you play; stop, and they ring out. FRET slides the bar both ways, up to an octave below the open strings or an octave above: slide to the key you're playing in and it blooms. WIDTH: MONO, or STEREO with the low strings on the left and the high ones on the right. Ported from the Organelle M patch. Uses the slot's delay memory; without it, it passes your guitar through.",
+  "kernel": "dust.c",
+  "state_bytes": 16,
+  "scaffold": "cleanroom",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "dspload": 80,
+  "params": [
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 70,
+      "explanation": "0 = only your guitar, 100 = only the resonator. Equal power, so it doesn't dip in the middle."
+    },
+    {
+      "name": "Fret",
+      "values": [
+        "-12",
+        "-11",
+        "-10",
+        "-9",
+        "-8",
+        "-7",
+        "-6",
+        "-5",
+        "-4",
+        "-3",
+        "-2",
+        "-1",
+        "OPEN",
+        "+1",
+        "+2",
+        "+3",
+        "+4",
+        "+5",
+        "+6",
+        "+7",
+        "+8",
+        "+9",
+        "+10",
+        "+11",
+        "+12"
+      ],
+      "default": 12,
+      "explanation": "Where the slide bar is, both ways: OPEN in the middle, down to an octave below the open strings (-12) or up to an octave above (+12). Turn it and the bar lifts, slides there and lands, quietly. In open G: -2 = C, -5 = A, +2 = A, +5 = C, +7 = D. Slide to the key you're playing in and it rings much harder."
+    },
+    {
+      "name": "Ring",
+      "max": 100,
+      "default": 45,
+      "explanation": "How long the strings ring: 0.5 s .. 20 s (rust shortens it). 45 is about 2.6 s."
+    },
+    {
+      "name": "Rust",
+      "max": 100,
+      "default": 45,
+      "explanation": "Duller, stiffer strings, each one sour its own way, the tuning wandering in the heat, a shorter ring. Past 50 the second-highest string goes dead (a plunk); past 85 the second-lowest goes too."
+    },
+    {
+      "name": "Tune",
+      "values": [
+        "OpenG",
+        "OpenD",
+        "Dmin",
+        "Std",
+        "DADGAD"
+      ],
+      "default": 0,
+      "explanation": "The strings' tuning: open G (D G D G B D), open D (D A D F# A D), open D minor (D A D F A D), standard (E A D G B E), DADGAD. They glide to the new tuning over 400 ms."
+    },
+    {
+      "name": "Dust",
+      "max": 100,
+      "default": 10,
+      "explanation": "In stages. Up to 30: everything hangs in the air longer. 30 to 50: the bowl - the strings sing on and on (infinite sustain). Past 50: they warble, each wandering off pitch its own way. Only past 85: the grit - the loose biscuit buzzing when you dig in, sand crackling in the cone."
+    },
+    {
+      "name": "Gorge",
+      "max": 100,
+      "default": 25,
+      "explanation": "The canyon: three far echoes off rock (430, 790, 1310 ms, darker each time) and a long dark tail, 1.5 .. 8 s. And the disc grows with it: the cone and the body get bigger, every ring lower (up to 9 semitones) and longer."
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "curve": "stock_vol",
+      "explanation": "Output level. 80 is unity gain."
+    },
+    {
+      "name": "Width",
+      "values": [
+        "MONO",
+        "STEREO"
+      ],
+      "default": 0,
+      "explanation": "MONO (both outputs the same) or STEREO: the low three strings lean left, the high three lean right; the cone, the body and the canyon stay in the middle, and your guitar keeps whatever width it came in with."
+    }
+  ],
+  "icon_frames": [
+    "icon/icon_72x97.png",
+    "icon/icon_102x128.png"
+  ]
+}
