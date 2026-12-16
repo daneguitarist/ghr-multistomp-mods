@@ -4,7 +4,7 @@
 
 ![A very dusty MS-50G+ on the desk, about to learn some new tricks](images/dusty-pedal.jpg)
 
-This pedal sat on a desk for years, mostly gathering dust. Now it runs six effects we
+This pedal sat on a desk for years, mostly gathering dust. Now it runs seven effects we
 wrote ourselves: they sit in the pedal's effect list right next to Zoom's, with their
 own names, knobs and pictures, and they chain like any other effect.
 
@@ -71,9 +71,21 @@ anything: a synth, a drum machine, THE LAST HUMAN RECORDING.
 Knobs: DOOR, CLOSE, THUMP, LEVEL, HINGE, LEAK, HUSH, then ON/OFF (UNLATCH = the door's
 shut only while you hold the switch).
 
-All six are mono (both outputs carry the same signal) and click-free on bypass and knob
-moves. They stack: SKIPPING STONE and THE LAST HUMAN RECORDING run together in one patch
-with room to spare.
+**DUSTBOWL** - a beat-up resonator guitar that's been out in the desert, played by
+whatever you play. Six strings ring along with you at their own pitches (open G, open D,
+D minor, standard or DADGAD); every note you hit strums them like a harp, harder the
+harder you play, and the cone and the brass body ring under them. DUST makes it all hang
+in the air, then sing on forever, then warble, and only at the very top a loose biscuit
+and crackling sand. FRET slides the bar both ways, from an octave below the open strings
+to an octave above: slide to the key you're playing in and it blooms. GORGE is the canyon
+it all echoes off. Ported from our Organelle M patch; it keeps its strings and its canyon
+in the slot's delay memory.
+Knobs: MIX, FRET, RING, RUST, TUNE, DUST, GORGE, LEVEL, then WIDTH (MONO, or STEREO: the
+low three strings lean left, the high three lean right).
+
+All seven are click-free on bypass and knob moves, and all but DUSTBOWL are mono (both
+outputs carry the same signal). They stack: SKIPPING STONE and THE LAST HUMAN RECORDING
+run together in one patch with room to spare.
 
 | Effect | File | ID | DSP load (of 270) |
 |---|---|---|---|
@@ -83,6 +95,7 @@ with room to spare.
 | SKIPPING STONE | GHSKIP.ZD2 | 0x0700A043 | 24 |
 | BOUNCER | GHBOUNCE.ZD2 | 0x0700A044 | 16 |
 | THE DOOR | GHDOOR.ZD2 | 0x0700A045 | 16 |
+| DUSTBOWL | GHDUST.ZD2 | 0x0700A046 | 80 |
 
 The IDs are GHR's own range from Stomphacks (low16 0xA040-0xA07F, filename prefix GH,
 author `daneguitarist`), so they won't collide with anyone else's effects.
@@ -103,7 +116,10 @@ tried them there.
    Windows for the build script).
 2. Copy one of our folders from `effects/` into Stomphacks' `effects/` folder.
 3. Build it: `python tools/zd2_make_effect.py effects/<folder>/manifest.json`. You get
-   the `.ZD2` file and a `REPORT.md` that checks everything about it.
+   the `.ZD2` file and a `REPORT.md` that checks everything about it. (DUSTBOWL is our
+   biggest: its code is about 27.7 KB, over the 24 KB big-kernel budget in
+   `zd2_make_effect.py`. We build it with that budget raised to 26 KB, which still keeps
+   the code below the audio function at 0x7800.)
 4. Install it with `tools-pedal/pedal_diy.py`, exactly as
    [SAFETY.md](https://github.com/thammer/stomphacks/blob/main/SAFETY.md) describes: a
    dry run first, autosave off, try it in the current patch only, never save while
@@ -172,8 +188,8 @@ The rules that kept the pedal alive:
 ## What the pedal allows (as far as we know)
 
 * 44.1 kHz, float32, 16 samples per call, the kernel processes the bus in place.
-* 188 bytes of working memory per effect, plus the slot's delay memory (SKIPPING STONE
-  and THE LAST HUMAN RECORDING use it, following Stomphacks' rules).
+* 188 bytes of working memory per effect, plus the slot's delay memory (SKIPPING STONE,
+  THE LAST HUMAN RECORDING and DUSTBOWL use it, following Stomphacks' rules).
 * No calls, no divides, no math library: everything is multiplies, adds and small
   approximations.
 * Every kernel must check that it has been set up, and write silence if not, and clamp
