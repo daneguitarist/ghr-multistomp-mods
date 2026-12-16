@@ -47,7 +47,9 @@ damage. One knob crossfades between them. Now and then the archive gets STUCK on
 moment, which rings on after it lets go, or SKIPS back and replays one, and the recovery
 borrows passages from earlier in the archive to fill the damage (the same note, if it
 can find one). It keeps three seconds of you in the slot's delay memory for that.
-Knobs: XFADE, BLEED, WEAR, TRUST, ROT, RING, TONE, LEVEL.
+Knobs: XFADE, BLEED, WEAR, TRUST, ROT, RING, TONE, LEVEL, then WIDTH (MONO, or STEREO:
+what you play keeps the width of a stereo effect earlier in the chain, and RECOVERED and
+DAMAGED stay in the middle).
 
 **SKIPPING STONE** - a Kaos-pad style loop roll. Hold the footswitch: what you just hit
 repeats in a really fast stutter that slows down as it goes, like a stone skipping
@@ -83,9 +85,12 @@ in the slot's delay memory.
 Knobs: MIX, FRET, RING, RUST, TUNE, DUST, GORGE, LEVEL, then WIDTH (MONO, or STEREO: the
 low three strings lean left, the high three lean right).
 
-All seven are click-free on bypass and knob moves, and all but DUSTBOWL are mono (both
-outputs carry the same signal). They stack: SKIPPING STONE and THE LAST HUMAN RECORDING
-run together in one patch with room to spare.
+All seven are click-free on bypass and knob moves. PARTY LINE, ROT, BOUNCER and THE DOOR
+are mono (both outputs carry the same signal). SKIPPING STONE is stereo: a stereo effect
+before it keeps its width. THE LAST HUMAN RECORDING and DUSTBOWL have a WIDTH switch at
+the end, MONO by default. A guitar going straight in sounds the same either way, except
+in DUSTBOWL's STEREO, which spreads its strings. They stack: SKIPPING STONE and THE LAST
+HUMAN RECORDING run together in one patch with room to spare.
 
 | Effect | File | ID | DSP load (of 270) |
 |---|---|---|---|
